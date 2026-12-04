@@ -1,6 +1,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { Film, Home, RotateCcw, Trophy } from 'lucide-react';
+import { isStackEnabled } from '../game/systems/SpriteStack';
 import { useTranslation } from '../i18n';
 import ScoreSlip from './ScoreSlip';
 import MilkOffer from './MilkOffer';
@@ -14,6 +15,7 @@ import {
     hazardEdge,
     headline,
     overlayBackdrop,
+    overlayBackdropSoft,
     panel,
     statCell,
     statGrid,
@@ -52,10 +54,22 @@ const Victory: React.FC<VictoryProps> = ({
     outcome
 }) => {
     const t = useTranslation();
+
+    // In the stacked (3D) city the results are staged behind this (see
+    // StackEnding): a lighter scrim, and the panel beside them on a wide screen,
+    // under them on a narrow one, where the top of the screen is left clear.
+    const stacked = isStackEnabled();
+    const beside = stacked && window.innerWidth >= 960;
+    const backdrop = !stacked
+        ? overlayBackdrop
+        : beside
+          ? { ...overlayBackdropSoft, background: 'rgba(6, 8, 12, 0.3)', justifyContent: 'flex-end' }
+          : { ...overlayBackdropSoft, background: 'linear-gradient(to bottom, rgba(6, 8, 12, 0.08) 30%, rgba(6, 8, 12, 0.72) 45%)' };
+    const panelStyle = !stacked ? panel : { ...panel, margin: beside ? 'auto 6vw auto auto' : 'auto auto 0' };
     return (
-        <div style={overlayBackdrop}>
+        <div style={backdrop}>
             <motion.div
-                style={panel}
+                style={panelStyle}
                 initial={{ opacity: 0, y: 18 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.28, ease: 'easeOut' }}

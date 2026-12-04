@@ -16,6 +16,8 @@ import { OcclusionSystem } from '../systems/OcclusionSystem';
 import { Dread } from '../systems/Dread';
 import { Vignette } from '../systems/Vignette';
 import { WorldFog } from '../systems/WorldFog';
+import { Flashlight } from '../systems/Flashlight';
+import { StackEnding } from '../systems/StackEnding';
 import { InputManager, isMobileDevice } from '../systems/InputManager';
 import { CameraDirector } from '../systems/CameraDirector';
 import { HudOverlay } from '../systems/HudOverlay';
@@ -23,6 +25,9 @@ import { Atmosphere } from '../systems/Atmosphere';
 import { BarkSystem } from '../systems/BarkSystem';
 import { SweatDrops } from '../systems/SweatDrops';
 import { CullingSystem } from '../systems/CullingSystem';
+import { SpriteStack, isStackEnabled } from '../systems/SpriteStack';
+import { StackGround } from '../systems/StackGround';
+import { PixelFx } from '../systems/PixelFx';
 import { PlayerStatusBar } from '../systems/PlayerStatusBar';
 import { bodyCell, cellOf, hasLineOfSight, openNeighbours, worldOf } from '../core/grid';
 import { sortDepth } from '../core/depth';
@@ -220,8 +225,15 @@ export class GameScene extends Phaser.Scene {
     public hud: HudOverlay | null = null;
     private atmosphere: Atmosphere | null = null;
     private culling: CullingSystem | null = null;
+    private stacks: SpriteStack | null = null;
+    private flashlight: Flashlight | null = null;
+    private stackGround: StackGround | null = null;
     private statusBar: PlayerStatusBar | null = null;
     private threat: ThreatFeedback | null = null;
+    /** Pixel effects, with `?stack`. Public: the cats and the towers call it. */
+    public fx: PixelFx | null = null;
+    /** With `?stack`: the end of the run, staged in the stacked city. */
+    public ending: StackEnding | null = null;
 
     /**
      * The timer that charges rent. Also what the HUD counts down.
@@ -375,6 +387,7 @@ export class GameScene extends Phaser.Scene {
 
         this.barks = new BarkSystem(this);
         this.sweat = new SweatDrops(this);
+        this.fx = isStackEnabled() ? new PixelFx(this) : null;
         this.apartmentSystem = new ApartmentSystem(this, player, this.goal);
 
         // Towers are solid from Phase 1 on: the city actually closes in.
@@ -431,7 +444,8 @@ export class GameScene extends Phaser.Scene {
         this.vignette = new Vignette(
             this,
             GameConfig.ATMOSPHERE.VIGNETTE.FROM,
-            currentDifficulty().visionTightness
+            // With `?stack` nightmare's torch is what limits sight, not the frame.
+            currentDifficulty().visionTightness * (isStackEnabled() && this.fogOfWar ? 0.3 : 1)
         );
         this.atmosphere = new Atmosphere(this, this.vignette);
 
@@ -459,6 +473,67 @@ export class GameScene extends Phaser.Scene {
         this.culling = new CullingSystem(this);
         this.culling.watch(walls);
         this.culling.watch(this.apartmentSystem.group);
+        if (isStackEnabled()) {
+            const children = (group?: Phaser.GameObjects.Group | null) =>
+                (group?.getChildren() ?? []) as Phaser.GameObjects.Sprite[];
+            this.stacks = new SpriteStack(this, {
+                blocks: () => [
+                    ...children(this.walls),
+                    ...children(this.apartmentSystem?.group),
+                    ...(this.goal ? [this.goal] : [])
+                ],
+                tokens: () => [
+                    ...(this.player ? [this.player] : []),
+                    ...this.enemies,
+                    ...children(this.fishes),
+                    ...children(this.milks)
+                ],
+                maze: () => this.maze,
+                towerAt: (gx, gy) => {
+                    const standing = this.occluders.get(`${gx},${gy}`);
+                    return standing?.active && String(standing.texture.key).startsWith('apt') ? standing : null;
+                },
+                pendingAt: (gx, gy) => !!this.apartmentSystem?.isPendingCell(gx, gy)
+            });
+            // Nightmare's dark, lit by a torch that knows the buildings are tall.
+            if (this.worldFog) {
+                const stacks = this.stacks;
+                this.flashlight = new Flashlight(this, (gx, gy) => stacks.riseAt(gx, gy));
+                this.worldFog.lightWith(this.flashlight.hole);
+            }
+            // The road and its shade. Under the torch there is no sun: see StackGround.
+            this.stackGround = new StackGround(this, this.stacks, {
+                maze: () => this.maze,
+                pickups: () => [...children(this.fishes), ...children(this.milks)],
+                sun: !this.flashlight
+            });
+            this.ending = new StackEnding(this, {
+                stacks: this.stacks,
+                ground: this.stackGround,
+                flashlight: this.flashlight,
+                fog: this.worldFog,
+                quiet: () => {
+                    this.statusBar?.setVisible(false);
+                    this.hud?.destroy();
+                    this.hud = null;
+                    this.occlusion?.hide();
+                    // Once each, for their end-of-run branch: the red wash and the bubbles go.
+                    this.threat?.update(this.runNow);
+                    this.barks?.update(this.runNow);
+                },
+                wake: () => {
+                    this.worldFog?.destroy();
+                    this.worldFog = null;
+                    this.flashlight?.destroy();
+                    this.flashlight = null;
+                    this.dread?.end();
+                    this.dread = null;
+                    // The frame as it is on a setting without a torch.
+                    this.vignette?.setTightness(0);
+                },
+                cull: () => this.culling?.update(this.runNow)
+            });
+        }
 
         if (isDebugEnabled()) {
             this.debugOverlay = new DebugOverlay(this);
@@ -560,6 +635,7 @@ export class GameScene extends Phaser.Scene {
         this.soundManager?.playDyingSound();
         this.cameraDirector?.shakeFrom(this.player.x, this.player.groundY, hit.SHAKE, hit.SHAKE_MS);
         this.player.flashHit();
+        this.fx?.hit(this.player, enemy);
         this.barks?.hurt();
 
         // Hit-stop. A beat of frozen world is what turns a number going down
@@ -856,6 +932,9 @@ export class GameScene extends Phaser.Scene {
         // acting, which is also the only time they do anything.
         this.controls?.setControlsVisible(this.state.is('playing') && !this.narrativeActive);
 
+        // Notes the cat's way in play; after it, keeps the stacked ending drawn.
+        this.ending?.update();
+
         if (!this.player || this.state.hasEnded()) return;
 
         this.controls.update();
@@ -879,6 +958,9 @@ export class GameScene extends Phaser.Scene {
         }
 
         this.cameraDirector?.update(this.controls.move);
+        this.stacks?.update();
+        this.stackGround?.update();
+        this.flashlight?.update();
 
         // After the actors move, so the silhouette matches this frame.
         this.occlusion?.update();
@@ -1190,11 +1272,19 @@ export class GameScene extends Phaser.Scene {
 
         this.apartmentSystem?.destroy();
         this.apartmentSystem = null;
+        this.flashlight?.destroy();
+        this.flashlight = null;
+        this.stackGround?.destroy();
+        this.stackGround = null;
+        this.stacks?.destroy();
+        this.stacks = null;
         this.barks?.destroy();
         this.barks = null;
 
         this.sweat?.destroy();
         this.sweat = null;
+        this.fx = null;
+        this.ending = null;
 
         // Only the sounds need stopping — Phaser destroys the sprites with the
         // scene, and by the time this runs its plugins are already torn down.
