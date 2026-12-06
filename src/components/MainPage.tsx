@@ -605,31 +605,29 @@ const MainPage: React.FC<MainPageProps> = ({
                         display: 'flex',
                         flexDirection: 'column',
                         alignItems: 'center',
-                        // Ranking on top, then settings, then the way in — the
-                        // order they are reached for, least often first.
+                        // The way in on top: there is no run to continue, so
+                        // starting one is what this screen is for. Then today's
+                        // city, then ranking and settings.
                         gap: isMobile ? '10px' : '12px',
                         zIndex: 2
                     }}>
                         <MotionClickable
-                            style={pixelButton(isMobile, 'ranking', settings.appearance)}
-                            onClick={onShowLeaderboard}
-                            whileHover={{ y: -2 }}
-                            whileTap={{ y: 3 }}
+                            style={pixelButton(isMobile, 'start', settings.appearance)}
+                            initial={{ scale: 0, opacity: 0 }}
+                            animate={{ scale: 1, opacity: 1 }}
+                            transition={{
+                                duration: 0.3,
+                                type: "steps",
+                                steps: 5
+                            }}
+                            whileHover={{ y: -2, transition: { duration: 0.1 } }}
+                            whileTap={{
+                                y: 4,
+                            }}
+                            onClick={handleStartGame}
                         >
-                            <Trophy size={isMobile ? 13 : 15} style={{ flexShrink: 0 }} />
-                            {t('menu.ranking')}
+                            GAME START
                         </MotionClickable>
-
-                        <MotionClickable
-                            style={pixelButton(isMobile, 'settings', settings.appearance)}
-                            onClick={onShowSettings}
-                            whileHover={{ y: -2 }}
-                            whileTap={{ y: 3 }}
-                        >
-                            <SettingsIcon size={isMobile ? 13 : 15} style={{ flexShrink: 0 }} />
-                            {t('menu.settings')}
-                        </MotionClickable>
-
                         {/*
                             Today's city. The day is on the button because the
                             day is the point: it is this one, it is everybody's,
@@ -666,23 +664,24 @@ const MainPage: React.FC<MainPageProps> = ({
                                     : ''}
                             </span>
                         </MotionClickable>
+                        <MotionClickable
+                            style={pixelButton(isMobile, 'ranking', settings.appearance)}
+                            onClick={onShowLeaderboard}
+                            whileHover={{ y: -2 }}
+                            whileTap={{ y: 3 }}
+                        >
+                            <Trophy size={isMobile ? 13 : 15} style={{ flexShrink: 0 }} />
+                            {t('menu.ranking')}
+                        </MotionClickable>
 
                         <MotionClickable
-                            style={pixelButton(isMobile, 'start', settings.appearance)}
-                            initial={{ scale: 0, opacity: 0 }}
-                            animate={{ scale: 1, opacity: 1 }}
-                            transition={{
-                                duration: 0.3,
-                                type: "steps",
-                                steps: 5
-                            }}
-                            whileHover={{ y: -2, transition: { duration: 0.1 } }}
-                            whileTap={{
-                                y: 4,
-                            }}
-                            onClick={handleStartGame}
+                            style={pixelButton(isMobile, 'settings', settings.appearance)}
+                            onClick={onShowSettings}
+                            whileHover={{ y: -2 }}
+                            whileTap={{ y: 3 }}
                         >
-                            GAME START
+                            <SettingsIcon size={isMobile ? 13 : 15} style={{ flexShrink: 0 }} />
+                            {t('menu.settings')}
                         </MotionClickable>
                     </div>
                 )}

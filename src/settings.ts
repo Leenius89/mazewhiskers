@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react';
-import { DIFFICULTIES } from './game/core/difficulty';
 import type { DifficultyKey } from './game/core/difficulty';
 
 export type Language = 'ko' | 'en';
@@ -25,8 +24,9 @@ const STORAGE_KEY = 'mazewhiskers.settings';
 const DEFAULTS: Settings = {
     muted: false,
     language: 'ko',
-    // The game as it already was.
-    difficulty: 'easy',
+    // Every visit starts here; nightmare is something you choose (or are
+    // dared into) this visit, not something the browser remembers.
+    difficulty: 'normal',
     appearance: 'dark'
 };
 
@@ -54,10 +54,7 @@ function load(): Settings {
         return {
             muted: typeof parsed.muted === 'boolean' ? parsed.muted : DEFAULTS.muted,
             language: parsed.language === 'en' ? 'en' : 'ko',
-            difficulty:
-                parsed.difficulty && Object.prototype.hasOwnProperty.call(DIFFICULTIES, parsed.difficulty)
-                    ? parsed.difficulty
-                    : DEFAULTS.difficulty,
+            difficulty: DEFAULTS.difficulty,
             appearance: parsed.appearance === 'light' ? 'light' : 'dark'
         };
     } catch {
