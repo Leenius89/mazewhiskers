@@ -3,7 +3,7 @@ import { GameConfig } from '../constants/GameConfig';
 import { sortDepth } from '../core/depth';
 import { currentDifficulty } from '../core/difficulty';
 import { TILE_UNIT } from '../core/grid';
-import { ROOF_VARIANTS, frameX, paintSlices, readArt } from './Rooftops';
+import { ROOF_VARIANTS, frameX, fromCornice, paintSlices, readArt } from './Rooftops';
 import type { Art } from './Rooftops';
 import { placeFigure } from './TokenVolume';
 
@@ -28,7 +28,7 @@ import { placeFigure } from './TokenVolume';
  * and leans with the city at its middle height. Figures stand on their feet,
  * unleaned, so they stay on their shadows.
  *
- * `?stack=flat` drops the lean, to compare.
+ * On by default; `?stack=0` shows the flat city, `?stack=flat` drops the lean.
  */
 
 /** Screen pixels a slice rises per pixel of height. */
@@ -208,7 +208,8 @@ export class SpriteStack {
     /** The cut for a block of `key`'s drawing shown `width` by `height`. */
     private cutFor(key: string, width: number, height: number, lone = false): Cut {
         const family = familyOf(key);
-        const art = readArt(this.scene.textures.get(key).getSourceImage() as HTMLImageElement);
+        const drawn = readArt(this.scene.textures.get(key).getSourceImage() as HTMLImageElement);
+        const art = family === 'goal' ? fromCornice(drawn) : drawn;
         // Towers are cut for the complex of four cells nearly all of them stand
         // in; one by home, where a square cannot fill, for its own cell.
         const tower = family === 'apt' && !lone;
@@ -461,6 +462,13 @@ export class SpriteStack {
             const at = this.footprintOf(source, pile.cut);
             if (at) visit(at.x, at.base - at.size / 2, at.size, at.height * TILT);
         });
+    }
+
+    /** The figure drawn for a token (the cat, fish, milk) this frame, if it is showing. */
+    figureOf(source: Source): Phaser.GameObjects.Image | null {
+        const pile = this.piles.get(source);
+        const figure = pile && !pile.style ? pile.copies[0] : null;
+        return figure && figure.visible ? figure : null;
     }
 
     destroy(): void {

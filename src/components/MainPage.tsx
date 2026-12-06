@@ -733,50 +733,27 @@ const MainPage: React.FC<MainPageProps> = ({
                         display: 'flex',
                         flexDirection: 'column',
                         alignItems: 'center',
-                        // Ranking on top, then settings, then the way in — the
-                        // order they are reached for, least often first.
+                        // The way in first, then today's city, then the
+                        // things to look at — the order they are reached for.
                         gap: isMobile ? '10px' : '12px',
                         zIndex: 2
                     }}>
-                        {/* Two things to look at rather than do, sharing a row:
-                            a fifth full-width button would push the way in
-                            off the bottom of a phone inside Toss. */}
-                        <div
-                            style={{
-                                display: 'flex',
-                                gap: '10px',
-                                width: isMobile ? '260px' : '380px',
-                                maxWidth: '90%'
-                            }}
-                        >
-                            <MotionClickable
-                                style={{ ...pixelButton(isMobile, 'ranking', settings.appearance), ...halfButton(isMobile) }}
-                                onClick={onShowLeaderboard}
-                                whileHover={{ y: -2 }}
-                                whileTap={{ y: 3 }}
-                            >
-                                <Trophy size={isMobile ? 12 : 14} style={{ flexShrink: 0 }} />
-                                {t('menu.rankingShort')}
-                            </MotionClickable>
-                            <MotionClickable
-                                style={{ ...pixelButton(isMobile, 'ranking', settings.appearance), ...halfButton(isMobile) }}
-                                onClick={onShowEndings}
-                                whileHover={{ y: -2 }}
-                                whileTap={{ y: 3 }}
-                            >
-                                <BookOpen size={isMobile ? 12 : 14} style={{ flexShrink: 0 }} />
-                                {t('menu.endings')} {endingsSeen}/{ENDING_KEYS.length}
-                            </MotionClickable>
-                        </div>
-
                         <MotionClickable
-                            style={pixelButton(isMobile, 'settings', settings.appearance)}
-                            onClick={onShowSettings}
-                            whileHover={{ y: -2 }}
-                            whileTap={{ y: 3 }}
+                            style={pixelButton(isMobile, 'start', settings.appearance)}
+                            initial={{ scale: 0, opacity: 0 }}
+                            animate={{ scale: 1, opacity: 1 }}
+                            transition={{
+                                duration: 0.3,
+                                type: "steps",
+                                steps: 5
+                            }}
+                            whileHover={{ y: -2, transition: { duration: 0.1 } }}
+                            whileTap={{
+                                y: 4,
+                            }}
+                            onClick={handleStartGame}
                         >
-                            <SettingsIcon size={isMobile ? 13 : 15} style={{ flexShrink: 0 }} />
-                            {t('menu.settings')}
+                            GAME START
                         </MotionClickable>
 
                         {/*
@@ -826,22 +803,45 @@ const MainPage: React.FC<MainPageProps> = ({
                             )}
                         </MotionClickable>
 
-                        <MotionClickable
-                            style={pixelButton(isMobile, 'start', settings.appearance)}
-                            initial={{ scale: 0, opacity: 0 }}
-                            animate={{ scale: 1, opacity: 1 }}
-                            transition={{
-                                duration: 0.3,
-                                type: "steps",
-                                steps: 5
+                        {/* Two things to look at rather than do, sharing a row:
+                            a fifth full-width button would push the way in
+                            off the bottom of a phone inside Toss. */}
+                        <div
+                            style={{
+                                display: 'flex',
+                                gap: '10px',
+                                width: isMobile ? '260px' : '380px',
+                                maxWidth: '90%'
                             }}
-                            whileHover={{ y: -2, transition: { duration: 0.1 } }}
-                            whileTap={{
-                                y: 4,
-                            }}
-                            onClick={handleStartGame}
                         >
-                            GAME START
+                            <MotionClickable
+                                style={{ ...pixelButton(isMobile, 'ranking', settings.appearance), ...halfButton(isMobile) }}
+                                onClick={onShowLeaderboard}
+                                whileHover={{ y: -2 }}
+                                whileTap={{ y: 3 }}
+                            >
+                                <Trophy size={isMobile ? 12 : 14} style={{ flexShrink: 0 }} />
+                                {t('menu.rankingShort')}
+                            </MotionClickable>
+                            <MotionClickable
+                                style={{ ...pixelButton(isMobile, 'ranking', settings.appearance), ...halfButton(isMobile) }}
+                                onClick={onShowEndings}
+                                whileHover={{ y: -2 }}
+                                whileTap={{ y: 3 }}
+                            >
+                                <BookOpen size={isMobile ? 12 : 14} style={{ flexShrink: 0 }} />
+                                {t('menu.endings')} {endingsSeen}/{ENDING_KEYS.length}
+                            </MotionClickable>
+                        </div>
+
+                        <MotionClickable
+                            style={pixelButton(isMobile, 'settings', settings.appearance)}
+                            onClick={onShowSettings}
+                            whileHover={{ y: -2 }}
+                            whileTap={{ y: 3 }}
+                        >
+                            <SettingsIcon size={isMobile ? 13 : 15} style={{ flexShrink: 0 }} />
+                            {t('menu.settings')}
                         </MotionClickable>
                     </div>
                 )}

@@ -133,36 +133,66 @@ export class InputManager {
 
     private touchStickActive = false;
 
+    /**
+     * Thumb controls, laid over the lower part of the screen.
+     *
+     * The stick used to be a 120px circle fixed in the corner: a thumb that
+     * landed beside it did nothing, and a thumb that slid off it while steering
+     * was hard to bring back. Now the whole lower-left half is the stick: it
+     * appears under the thumb wherever that lands and follows from there, and
+     * rests in the corner only as a hint. The lower-right half is the jump —
+     * the button marks it, but a tap anywhere there counts — with DASH as its
+     * own button. A jump answers with a short buzz where the phone can.
+     */
     private buildTouchControls(): void {
         const gameContainer = document.getElementById('game-container');
         if (!gameContainer) return;
 
         const stick = GameConfig.INPUT.JOYSTICK;
+        const inset = 'calc(20px + var(--mw-bottom, 0px))';
 
         const controlsContainer = document.createElement('div');
         Object.assign(controlsContainer.style, {
             position: 'absolute',
-            // Above the home indicator, where a thumb resting on the stick
-            // would otherwise be resting on the gesture bar.
-            bottom: 'calc(20px + var(--mw-bottom, 0px))',
+            bottom: '0',
             left: '0',
             right: '0',
+            height: '58%',
             display: 'flex',
-            justifyContent: 'space-between',
-            padding: '0 calc(20px + var(--mw-right, 0px)) 0 calc(20px + var(--mw-left, 0px))',
             pointerEvents: 'none',
             zIndex: '1000'
         });
 
-        const joystickArea = document.createElement('div');
-        Object.assign(joystickArea.style, {
+        const zone = (): HTMLDivElement => {
+            const el = document.createElement('div');
+            Object.assign(el.style, {
+                position: 'relative',
+                flex: '1 1 50%',
+                height: '100%',
+                pointerEvents: 'auto',
+                touchAction: 'none',
+                userSelect: 'none',
+                webkitUserSelect: 'none'
+            });
+            return el;
+        };
+        const stickZone = zone();
+        const jumpZone = zone();
+
+        const base = document.createElement('div');
+        const rest = { left: `calc(20px + var(--mw-left, 0px) + ${stick.AREA_SIZE / 2}px)`, bottom: `calc(${inset} + ${stick.AREA_SIZE / 2}px)` };
+        Object.assign(base.style, {
             width: `${stick.AREA_SIZE}px`,
             height: `${stick.AREA_SIZE}px`,
             borderRadius: '50%',
             background: 'rgba(0, 0, 0, 0.3)',
-            position: 'relative',
-            pointerEvents: 'auto',
-            touchAction: 'none'
+            border: '2px solid rgba(255, 255, 255, 0.18)',
+            position: 'absolute',
+            transform: 'translate(-50%, 50%)',
+            opacity: '0.55',
+            pointerEvents: 'none',
+            transition: 'opacity 120ms',
+            ...rest
         });
 
         const joystickHandle = document.createElement('div');
@@ -177,27 +207,38 @@ export class InputManager {
             transform: 'translate(-50%, -50%)',
             pointerEvents: 'none'
         });
+        base.appendChild(joystickHandle);
+        stickZone.appendChild(base);
 
-        const jumpButton = document.createElement('button');
+        const jumpButton = document.createElement('div');
         Object.assign(jumpButton.style, {
+            position: 'absolute',
+            right: 'calc(20px + var(--mw-right, 0px))',
+            bottom: inset,
             width: `${stick.JUMP_BUTTON_SIZE}px`,
             height: `${stick.JUMP_BUTTON_SIZE}px`,
             borderRadius: '50%',
             background: 'rgba(255, 0, 0, 0.5)',
-            border: 'none',
+            border: '2px solid rgba(255, 255, 255, 0.25)',
             color: 'white',
             fontSize: '18px',
             fontWeight: 'bold',
-            pointerEvents: 'auto',
-            touchAction: 'none',
-            cursor: 'pointer'
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            pointerEvents: 'none',
+            transition: 'transform 60ms'
         });
         jumpButton.textContent = 'JUMP';
+        jumpZone.appendChild(jumpButton);
 
         // Exhibition runs have no dash, and a button that does nothing is worse
         // than no button — it takes the thumb position a real control could use.
         const dashButton = document.createElement('button');
         Object.assign(dashButton.style, {
+            position: 'absolute',
+            right: `calc(32px + var(--mw-right, 0px) + ${stick.JUMP_BUTTON_SIZE}px)`,
+            bottom: inset,
             width: `${stick.JUMP_BUTTON_SIZE * 0.8}px`,
             height: `${stick.JUMP_BUTTON_SIZE * 0.8}px`,
             borderRadius: '50%',
@@ -208,43 +249,50 @@ export class InputManager {
             fontWeight: 'bold',
             pointerEvents: 'auto',
             touchAction: 'none',
-            cursor: 'pointer',
-            alignSelf: 'flex-end'
+            cursor: 'pointer'
         });
         dashButton.textContent = 'DASH';
+        if (this.dashEnabled) jumpZone.appendChild(dashButton);
 
-        const actions = document.createElement('div');
-        Object.assign(actions.style, {
-            display: 'flex',
-            gap: '12px',
-            alignItems: 'flex-end',
-            pointerEvents: 'none'
-        });
-        if (this.dashEnabled) actions.appendChild(dashButton);
-        actions.appendChild(jumpButton);
-
-        joystickArea.appendChild(joystickHandle);
-        controlsContainer.appendChild(joystickArea);
-        controlsContainer.appendChild(actions);
+        controlsContainer.appendChild(stickZone);
+        controlsContainer.appendChild(jumpZone);
         gameContainer.appendChild(controlsContainer);
 
+        // Where the thumb came down, in the zone's own coordinates.
         const origin = { x: 0, y: 0 };
-        // The thumb on the stick. The other thumb's JUMP taps also reach
+        // The thumb on the stick. The other thumb's jump taps also reach
         // `document`, and used to centre the stick and stop the cat.
         let stickPointer = -1;
+        let jumpPointer = -1;
+
+        const settle = () => {
+            Object.assign(base.style, { top: '', ...rest, transform: 'translate(-50%, 50%)', opacity: '0.55' });
+            joystickHandle.style.transform = 'translate(-50%, -50%)';
+        };
 
         const onStickDown = (e: PointerEvent) => {
+            if (this.touchStickActive) return;
             this.touchStickActive = true;
             stickPointer = e.pointerId;
-            const rect = joystickArea.getBoundingClientRect();
-            origin.x = e.clientX - rect.left;
-            origin.y = e.clientY - rect.top;
+            const rect = stickZone.getBoundingClientRect();
+            // Kept far enough in that the whole stick stays on screen.
+            const r = stick.AREA_SIZE / 2;
+            origin.x = Phaser.Math.Clamp(e.clientX - rect.left, r, rect.width - r);
+            origin.y = Phaser.Math.Clamp(e.clientY - rect.top, r, rect.height - r);
+            Object.assign(base.style, {
+                left: `${origin.x}px`,
+                top: `${origin.y}px`,
+                bottom: '',
+                transform: 'translate(-50%, -50%)',
+                opacity: '1'
+            });
+            onPointerMove(e);
         };
 
         const onPointerMove = (e: PointerEvent) => {
             if (!this.touchStickActive || e.pointerId !== stickPointer) return;
 
-            const rect = joystickArea.getBoundingClientRect();
+            const rect = stickZone.getBoundingClientRect();
             const dx = e.clientX - rect.left - origin.x;
             const dy = e.clientY - rect.top - origin.y;
             const distance = Math.min(stick.MAX_RADIUS, Math.hypot(dx, dy));
@@ -268,40 +316,53 @@ export class InputManager {
         const onStickEnd = (e: PointerEvent) => {
             if (!this.touchStickActive || e.pointerId !== stickPointer) return;
             this.touchStickActive = false;
-            joystickHandle.style.transform = 'translate(-50%, -50%)';
+            settle();
             this.move.set(0, 0);
         };
 
-        const onJumpDown = () => {
+        const onJumpDown = (e: PointerEvent) => {
+            if (e.target === dashButton) return;
+            jumpPointer = e.pointerId;
             this.touchJumpHeld = true;
             this.requestJump();
+            // Toss buzzes through its own haptics when the jump lands (App), so
+            // the setting that turns haptics off covers this too.
+            jumpButton.style.transform = 'scale(0.9)';
         };
-        const onJumpUp = () => {
+        const onJumpUp = (e: PointerEvent) => {
+            if (e.pointerId !== jumpPointer) return;
+            jumpPointer = -1;
             this.touchJumpHeld = false;
+            jumpButton.style.transform = '';
         };
 
         const onDashDown = () => this.requestDash();
         dashButton.addEventListener('pointerdown', onDashDown);
 
-        joystickArea.addEventListener('pointerdown', onStickDown);
+        stickZone.addEventListener('pointerdown', onStickDown);
         document.addEventListener('pointermove', onPointerMove);
         document.addEventListener('pointerup', onStickEnd);
         document.addEventListener('pointercancel', onStickEnd);
-        jumpButton.addEventListener('pointerdown', onJumpDown);
-        jumpButton.addEventListener('pointerup', onJumpUp);
-        jumpButton.addEventListener('pointercancel', onJumpUp);
+        jumpZone.addEventListener('pointerdown', onJumpDown);
+        document.addEventListener('pointerup', onJumpUp);
+        document.addEventListener('pointercancel', onJumpUp);
 
         this.controlsContainer = controlsContainer;
         this.domCleanups.push(() => {
-            joystickArea.removeEventListener('pointerdown', onStickDown);
+            stickZone.removeEventListener('pointerdown', onStickDown);
             document.removeEventListener('pointermove', onPointerMove);
             document.removeEventListener('pointerup', onStickEnd);
             document.removeEventListener('pointercancel', onStickEnd);
-            jumpButton.removeEventListener('pointerdown', onJumpDown);
-            jumpButton.removeEventListener('pointerup', onJumpUp);
+            jumpZone.removeEventListener('pointerdown', onJumpDown);
+            document.removeEventListener('pointerup', onJumpUp);
+            document.removeEventListener('pointercancel', onJumpUp);
             dashButton.removeEventListener('pointerdown', onDashDown);
         });
+        this.settleStick = settle;
     }
+
+    /** Puts the stick back in its corner; set once the touch controls exist. */
+    private settleStick: () => void = () => undefined;
 
     /**
      * Shows or hides the on-screen controls.
@@ -323,6 +384,7 @@ export class InputManager {
 
         // A hidden joystick cannot report that the thumb left it.
         if (!visible) {
+            this.settleStick();
             this.touchStickActive = false;
             this.touchJumpHeld = false;
             this.move.set(0, 0);

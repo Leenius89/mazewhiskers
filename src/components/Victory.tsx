@@ -1,6 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Film, Home, RotateCcw, Trophy } from 'lucide-react';
+import { Film, Home, Moon, RotateCcw, Trophy } from 'lucide-react';
+import { getSettings, setSettings } from '../settings';
+import { DIFFICULTIES } from '../game/core/difficulty';
 import { isStackEnabled } from '../game/systems/SpriteStack';
 import { useTranslation } from '../i18n';
 import ScoreSlip from './ScoreSlip';
@@ -42,6 +44,9 @@ interface VictoryProps {
 
 const MotionButton = Pressable;
 
+/** A clear this quick, on normal or hard, earns a dare to try it in the dark. */
+const DARE_MS = 45_000;
+
 const Victory: React.FC<VictoryProps> = ({
     onRetry,
     onMainMenu,
@@ -54,6 +59,13 @@ const Victory: React.FC<VictoryProps> = ({
     outcome
 }) => {
     const t = useTranslation();
+
+    const played = getSettings().difficulty;
+    const [dared, setDared] = useState((played === 'normal' || played === 'hard') && timeMs <= DARE_MS);
+    const acceptDare = () => {
+        setSettings({ difficulty: 'nightmare' });
+        onRetry();
+    };
 
     // In the stacked (3D) city the results are staged behind this (see
     // StackEnding): a lighter scrim, and the panel beside them on a wide screen,
@@ -102,6 +114,45 @@ const Victory: React.FC<VictoryProps> = ({
                 </div>
 
                 <ScoreSlip outcome={outcome} color={theme.accent} />
+
+                {dared && (
+                    <div
+                        style={{
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '8px',
+                            padding: '10px 12px',
+                            border: `2px solid ${DIFFICULTIES.nightmare.color}`,
+                            background: 'rgba(160, 108, 213, 0.12)'
+                        }}
+                    >
+                        <p style={{ margin: 0, fontSize: '0.9rem', lineHeight: 1.5, color: theme.ink }}>
+                            {t('dare.line')}
+                            <span style={{ display: 'block', fontSize: '0.72rem', color: DIFFICULTIES.nightmare.color }}>
+                                {t('dare.speaker')}
+                            </span>
+                        </p>
+                        <div style={buttonRow}>
+                            <MotionButton
+                                style={{ ...button('primary'), background: DIFFICULTIES.nightmare.color }}
+                                onClick={acceptDare}
+                                whileHover={{ y: -1 }}
+                                whileTap={{ y: 0 }}
+                            >
+                                <Moon size={13} />
+                                {t('dare.yes')}
+                            </MotionButton>
+                            <MotionButton
+                                style={button('quiet')}
+                                onClick={() => setDared(false)}
+                                whileHover={{ y: -1 }}
+                                whileTap={{ y: 0 }}
+                            >
+                                {t('dare.no')}
+                            </MotionButton>
+                        </div>
+                    </div>
+                )}
 
                 <MilkOffer onWatch={onWatchAd} />
 

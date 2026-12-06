@@ -136,6 +136,10 @@ const ko: Dict = {
     'win.credits': '크레딧',
     'win.menu': '메뉴',
     'win.submit': '기록 등록 / SUBMIT TIME',
+    'dare.line': '오~ 제법인데? 그럼 불 끄고 다시 해볼래? 캬캬캬',
+    'dare.speaker': '· 어둠 속에서',
+    'dare.yes': '악몽 도전',
+    'dare.no': '아, 아니요…',
 
     // ------------------------------------------------------------ tutorial
     'tut.move.speaker': '· 고양이',
@@ -324,6 +328,10 @@ const en: Dict = {
     'win.credits': 'CREDITS',
     'win.menu': 'MENU',
     'win.submit': 'SUBMIT TIME',
+    'dare.line': "Ooh, not bad~ Fancy a go with the lights off? hehehe",
+    'dare.speaker': '· from the dark',
+    'dare.yes': 'TRY NIGHTMARE',
+    'dare.no': 'Uh, no thanks…',
 
     'tut.move.speaker': '· CAT',
     'cat.idle.1': 'meow~',
