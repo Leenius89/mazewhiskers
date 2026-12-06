@@ -2,6 +2,8 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { BookOpen, CalendarDays, Settings as SettingsIcon, Trophy } from 'lucide-react';
 import { getSettings, subscribe, useSettings } from '../settings';
 import type { Appearance } from '../settings';
+import { energyNow, useEnergy } from '../platform/energy';
+import EnergyBar from './EnergyBar';
 import { useTranslation } from '../i18n';
 import { difficultyOf } from '../game/core/difficulty';
 import { theme } from './theme';
@@ -23,6 +25,8 @@ interface MainPageProps {
     /** Today's city: the same seed for everyone until the day turns. */
     onStartDaily: () => void;
     onShowEndings: () => void;
+    /** The rewarded ad, for paw jellies. Resolves true when watched through. */
+    onWatchAd: () => Promise<boolean>;
     gameSize: { width: number | string; height: number | string };
 }
 
@@ -162,6 +166,7 @@ const halfButton = (isMobile: boolean): React.CSSProperties => ({
 const MainPage: React.FC<MainPageProps> = ({
     onStartGame,
     onStartDaily,
+    onWatchAd,
     onShowEndings,
     onShowLeaderboard,
     onShowSettings,
@@ -261,7 +266,22 @@ const MainPage: React.FC<MainPageProps> = ({
         }
     }, [stopMusic]);
 
+    const { count: jellies } = useEnergy();
+    const broke = jellies < 1;
+
+    /** The title's music would otherwise play on under the ad. */
+    const watchAd = useCallback(async () => {
+        audioRef.current?.pause();
+        try {
+            return await onWatchAd();
+        } finally {
+            audioRef.current?.play().catch(() => undefined);
+        }
+    }, [onWatchAd]);
+
     const handleStartGame = useCallback(() => {
+        // No jelly, no run; the music plays on over the offer to get one.
+        if (energyNow().count < 1) return;
         // The game brings its own copy of this track, so this one has to be
         // released rather than merely paused.
         stopMusic();
@@ -269,6 +289,7 @@ const MainPage: React.FC<MainPageProps> = ({
     }, [onStartGame, stopMusic]);
 
     const handleStartDaily = useCallback(() => {
+        if (energyNow().count < 1) return;
         stopMusic();
         onStartDaily();
     }, [onStartDaily, stopMusic]);
@@ -738,10 +759,14 @@ const MainPage: React.FC<MainPageProps> = ({
                         gap: isMobile ? '10px' : '12px',
                         zIndex: 2
                     }}>
+                        <div style={{ width: isMobile ? '260px' : '380px', maxWidth: '90%' }}>
+                            <EnergyBar onWatch={watchAd} floating />
+                        </div>
+
                         <MotionClickable
                             style={pixelButton(isMobile, 'start', settings.appearance)}
                             initial={{ scale: 0, opacity: 0 }}
-                            animate={{ scale: 1, opacity: 1 }}
+                            animate={{ scale: 1, opacity: broke ? 0.45 : 1 }}
                             transition={{
                                 duration: 0.3,
                                 type: "steps",
@@ -765,7 +790,8 @@ const MainPage: React.FC<MainPageProps> = ({
                             style={{
                                 ...pixelButton(isMobile, 'settings', settings.appearance),
                                 flexDirection: 'column',
-                                gap: '6px'
+                                gap: '6px',
+                                opacity: broke ? 0.45 : 1
                             }}
                             onClick={handleStartDaily}
                             whileHover={{ y: -2 }}

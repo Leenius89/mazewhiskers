@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { isSimulated } from './chrome';
-import { grantStartBonus, onStartBonusChanged, startBonusHeld } from './startBonus';
+import { ENERGY, grantEnergy } from './energy';
 import { adsSupported, loadAd, showAd } from './toss';
 
 /**
@@ -14,12 +14,12 @@ import { adsSupported, loadAd, showAd } from './toss';
  *   between runs   a full-screen ad on the way out of a results screen — not
  *                  after the first run of a visit, and not more often than
  *                  the gap below allows
- *   by choice      on the results screen, the player can watch one to start
- *                  the next run with a second carton of milk (one more jump)
+ *   by choice      on the title or a results screen, when paw jellies (the
+ *                  cost of a run, see energy.ts) run low, the player can
+ *                  watch one for ENERGY.AD_REWARD more
  *
- * The reward changes what the cat sets out with and nothing about how the
- * city behaves, so a run with it plays by exactly the rules a run without it
- * does.
+ * The reward changes how often you can play and nothing about a run, so a
+ * run after an ad plays by exactly the rules any other does.
  */
 
 /**
@@ -47,9 +47,7 @@ export const AD_POLICY = {
      * in seconds — dying straight back into the black cat should not be an ad
      * every ten seconds, which Toss's ad guide warns against.
      */
-    MIN_GAP_MS: 30_000,
-    /** Jumps added to the next run by a watched rewarded ad. */
-    REWARD_JUMPS: 1
+    MIN_GAP_MS: 30_000
 } as const;
 
 type Unit = keyof typeof AD_UNITS;
@@ -115,8 +113,8 @@ const isReady = (unit: Unit): boolean => {
 };
 
 /**
- * Starts fetching both ads, the player's own first: the milk offer is on the
- * first results screen, the between-runs ad only from the second.
+ * Starts fetching both ads, the player's own first: the jelly offer can be on
+ * the title screen, the between-runs ad only from the second.
  */
 export const warmAds = (): void => {
     void fetchUnit('rewarded');
@@ -141,7 +139,7 @@ const simulate = (label: string, ms: number): Promise<void> =>
     });
 
 /**
- * The ad on screen, if one is. Two at once — the milk ad still coming up when
+ * The ad on screen, if one is. Two at once — the jelly ad still coming up when
  * Retry asks for the between-runs one — would stack full-screen ads and let
  * the first to close unmute the game under the second.
  */
@@ -156,14 +154,14 @@ const present = async (unit: Unit): Promise<{ shown: boolean; rewarded: boolean 
     changed();
 
     // What an ad earns is settled inside it, before anything waiting on it
-    // goes on: a Retry held back behind the milk ad must find the milk granted
-    // and the between-runs ad already stood in for.
+    // goes on: a Retry held back behind the jelly ad must find the jellies
+    // granted and the between-runs ad already stood in for.
     const showing = (async () => {
         const result = isSimulated()
             ? await simulate(unit, 1500).then(() => ({ shown: true, rewarded: unit === 'rewarded' }))
             : await showAd(AD_UNITS[unit]);
         if (result.shown) lastInterstitialAt = Date.now();
-        if (unit === 'rewarded' && result.rewarded) grantStartBonus(AD_POLICY.REWARD_JUMPS);
+        if (unit === 'rewarded' && result.rewarded) grantEnergy(ENERGY.AD_REWARD);
         return result;
     })();
     onScreen = showing;
@@ -190,8 +188,8 @@ export const noteRunFinished = (): void => {
  * exactly as long as something else is making noise.
  */
 export const betweenRuns = async (quiet: () => void, resume: () => void): Promise<void> => {
-    // The milk ad first, if it is still up: its reward has to land before the
-    // next run takes its start bonus, and it may stand in for this one.
+    // The jelly ad first, if it is still up: its reward has to land before the
+    // next run is paid for, and it may stand in for this one.
     if (onScreen) await onScreen.catch(() => undefined);
 
     const due =
@@ -215,7 +213,7 @@ export const betweenRuns = async (quiet: () => void, resume: () => void): Promis
  * Watching it also stands in for the between-runs ad: nobody should sit
  * through one by choice and then another on the way out.
  */
-export const watchForMilk = async (quiet: () => void, resume: () => void): Promise<boolean> => {
+export const watchForEnergy = async (quiet: () => void, resume: () => void): Promise<boolean> => {
     // Under an ad already on its way (a Retry's between-runs ad), this one
     // would be refused, and the resume after it would unmute the game under it.
     if (onScreen || !available() || !isReady('rewarded')) return false;
@@ -234,14 +232,11 @@ export interface AdState {
     supported: boolean;
     /** A rewarded ad is loaded and can be offered. */
     rewardedReady: boolean;
-    /** The next run already has its extra milk. */
-    bonusHeld: boolean;
 }
 
 const snapshot = (): AdState => ({
     supported: available(),
-    rewardedReady: available() && ready.rewarded,
-    bonusHeld: startBonusHeld()
+    rewardedReady: available() && ready.rewarded
 });
 
 export const useAds = (): AdState => {
@@ -250,11 +245,9 @@ export const useAds = (): AdState => {
     useEffect(() => {
         const listener = () => setState(snapshot());
         listeners.add(listener);
-        const offBonus = onStartBonusChanged(listener);
         listener();
         return () => {
             listeners.delete(listener);
-            offBonus();
         };
     }, []);
 

@@ -6,7 +6,8 @@ import { DIFFICULTIES } from '../game/core/difficulty';
 import { isStackEnabled } from '../game/systems/SpriteStack';
 import { useTranslation } from '../i18n';
 import ScoreSlip from './ScoreSlip';
-import MilkOffer from './MilkOffer';
+import EnergyBar from './EnergyBar';
+import { useEnergy } from '../platform/energy';
 import type { RunOutcome } from '../platform/score';
 import { formatClock } from '../platform/format';
 import Pressable from './Pressable';
@@ -59,10 +60,13 @@ const Victory: React.FC<VictoryProps> = ({
     outcome
 }) => {
     const t = useTranslation();
+    // No jelly, no run: Retry waits for one to grow back or an ad.
+    const broke = useEnergy().count < 1;
 
     const played = getSettings().difficulty;
     const [dared, setDared] = useState((played === 'normal' || played === 'hard') && timeMs <= DARE_MS);
     const acceptDare = () => {
+        if (broke) return;
         setSettings({ difficulty: 'nightmare' });
         onRetry();
     };
@@ -134,7 +138,7 @@ const Victory: React.FC<VictoryProps> = ({
                         </p>
                         <div style={buttonRow}>
                             <MotionButton
-                                style={{ ...button('primary'), background: DIFFICULTIES.nightmare.color }}
+                                style={{ ...button('primary', broke), background: DIFFICULTIES.nightmare.color }}
                                 onClick={acceptDare}
                                 whileHover={{ y: -1 }}
                                 whileTap={{ y: 0 }}
@@ -154,10 +158,10 @@ const Victory: React.FC<VictoryProps> = ({
                     </div>
                 )}
 
-                <MilkOffer onWatch={onWatchAd} />
+                <EnergyBar onWatch={onWatchAd} />
 
                 <div style={buttonRow}>
-                    <MotionButton style={button('primary')} onClick={onRetry} whileHover={{ y: -1 }} whileTap={{ y: 0 }}>
+                    <MotionButton style={button('primary', broke)} onClick={onRetry} whileHover={{ y: -1 }} whileTap={{ y: 0 }}>
                         <RotateCcw size={13} />
                         {t('over.retry')}
                     </MotionButton>

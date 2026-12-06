@@ -5,7 +5,8 @@ import { useTranslation } from '../i18n';
 import { isMobileDevice } from '../game/systems/InputManager';
 import ProwlingCat from './ProwlingCat';
 import ScoreSlip from './ScoreSlip';
-import MilkOffer from './MilkOffer';
+import EnergyBar from './EnergyBar';
+import { useEnergy } from '../platform/energy';
 import type { RunOutcome } from '../platform/score';
 import { formatClockShort } from '../platform/format';
 import type { GameOverPayload } from '../game/core/GameEvents';
@@ -65,6 +66,8 @@ const GameOver: React.FC<GameOverProps> = ({
     outcome
 }) => {
     const t = useTranslation();
+    // No jelly, no run: Retry waits for one to grow back or an ad.
+    const broke = useEnergy().count < 1;
 
     // Space restarts, unless the player is typing somewhere.
     useEffect(() => {
@@ -139,11 +142,11 @@ const GameOver: React.FC<GameOverProps> = ({
                     </div>
                 </div>
 
-                <MilkOffer onWatch={onWatchAd} />
+                <EnergyBar onWatch={onWatchAd} />
 
                 <div style={buttonRow}>
                     <MotionButton
-                        style={button('primary')}
+                        style={button('primary', broke)}
                         onClick={onRetry}
                         whileHover={{ y: -1 }}
                         whileTap={{ y: 0 }}

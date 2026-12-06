@@ -29,7 +29,8 @@ import { isSimulated, useChrome } from './platform/chrome';
 import type { Chrome } from './platform/chrome';
 import { onBackground, stepAside, stepBack } from './platform/lifecycle';
 import { fileRun, getRecords } from './platform/records';
-import { adShowing, betweenRuns, noteRunFinished, warmAds, watchForMilk } from './platform/ads';
+import { adShowing, betweenRuns, noteRunFinished, warmAds, watchForEnergy } from './platform/ads';
+import { energyNow, spendEnergy } from './platform/energy';
 import { armDaily, dailyDate, disarmDaily } from './game/core/daily';
 import EndingsPanel from './components/EndingsPanel';
 import { scoreRun } from './platform/score';
@@ -476,8 +477,8 @@ function App() {
         (next: () => void) => {
             if (leavingRef.current) return;
             leavingRef.current = true;
-            // betweenRuns waits out a milk ad already on screen, so Retry tapped
-            // under it starts the run once it closes, with the milk.
+            // betweenRuns waits out a jelly ad already on screen, so Retry tapped
+            // under it starts the run once it closes, paid for.
 
             void betweenRuns(quietForAd, resumeAfterAd).then(() => {
                 leavingRef.current = false;
@@ -487,8 +488,16 @@ function App() {
         [quietForAd, resumeAfterAd]
     );
 
-    const watchAdForMilk = useCallback(
-        () => watchForMilk(quietForAd, resumeAfterAd),
+    /** Retry costs a jelly, taken once any between-runs ad has cleared. */
+    const retryFromResults = useCallback(() => {
+        if (energyNow().count < 1) return;
+        leaveResults(() => {
+            if (spendEnergy()) restartGame();
+        });
+    }, [leaveResults, restartGame]);
+
+    const watchAdForEnergy = useCallback(
+        () => watchForEnergy(quietForAd, resumeAfterAd),
         [quietForAd, resumeAfterAd]
     );
 
@@ -513,17 +522,20 @@ function App() {
 
     /** An ordinary run: a city nobody has seen before. */
     const startGame = () => {
+        if (!spendEnergy()) return;
         disarmDaily();
         beginRun();
     };
 
     /** Today's city: the same streets for everyone, until midnight in Korea. */
     const startDaily = () => {
+        if (!spendEnergy()) return;
         armDaily();
         beginRun();
     };
 
     const restartFromPause = useCallback(() => {
+        if (!spendEnergy()) return;
         setShowPause(false);
         restartGame();
     }, [restartGame]);
@@ -693,6 +705,7 @@ function App() {
                 <MainPage
                     onStartGame={startGame}
                     onStartDaily={startDaily}
+                    onWatchAd={watchAdForEnergy}
                     onShowEndings={() => setShowEndings(true)}
                     onShowLeaderboard={handleShowLeaderboard}
                     onShowSettings={() => setShowSettings(true)}
@@ -702,14 +715,14 @@ function App() {
 
             {isGameOver && (
                 <GameOver
-                    onRetry={() => leaveResults(restartGame)}
+                    onRetry={retryFromResults}
                     onMainMenu={() =>
                         leaveResults(() => {
                             setIsGameOver(false);
                             setShowGame(false);
                         })
                     }
-                    onWatchAd={watchAdForMilk}
+                    onWatchAd={watchAdForEnergy}
                     onShowLeaderboard={handleShowLeaderboard}
                     milkCount={milkCount}
                     fishCount={fishCount}
@@ -723,14 +736,14 @@ function App() {
                 the whole viewport, so it would cover the canvas they render on. */}
             {isVictory && !isShowingCredits && (
                 <Victory
-                    onRetry={() => leaveResults(restartGame)}
+                    onRetry={retryFromResults}
                     onMainMenu={() =>
                         leaveResults(() => {
                             setIsVictory(false);
                             setShowGame(false);
                         })
                     }
-                    onWatchAd={watchAdForMilk}
+                    onWatchAd={watchAdForEnergy}
                     onShowLeaderboard={handleShowLeaderboard}
                     onShowCredits={() => {
                         setIsShowingCredits(true);

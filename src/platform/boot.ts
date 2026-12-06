@@ -2,6 +2,7 @@ import { startChrome } from './chrome';
 import { startLifecycle } from './lifecycle';
 import { openRecords } from './records';
 import { restore, setHaptics, settleScreen } from './toss';
+import { ENERGY_KEY } from './energy';
 import { SETTINGS_KEY, getSettings, reloadSettings, subscribe } from '../settings';
 import { TUTORIAL_KEY } from './tutorial';
 
@@ -56,7 +57,7 @@ export const bootPlatform = async (): Promise<void> => {
     subscribe((settings) => setHaptics(settings.haptics));
 
     await Promise.race([
-        restore([SETTINGS_KEY, SEEN_INTRO_KEY, TUTORIAL_KEY]).then(reloadSettings),
+        restore([SETTINGS_KEY, SEEN_INTRO_KEY, TUTORIAL_KEY, ENERGY_KEY]).then(reloadSettings),
         new Promise<void>((resolve) => window.setTimeout(resolve, RESTORE_BUDGET_MS))
     ]);
 };

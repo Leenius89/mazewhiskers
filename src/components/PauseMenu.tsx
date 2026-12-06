@@ -4,6 +4,7 @@ import { Home, Moon, Play, RotateCcw, Sun, Volume2, VolumeX } from 'lucide-react
 import { useSettings } from '../settings';
 import type { Appearance, Language } from '../settings';
 import { useTranslation } from '../i18n';
+import { useEnergy } from '../platform/energy';
 import { button, buttonRow, eyebrow, hazardEdge, headline, overlayBackdrop, panel, theme, useModalKeys } from './theme';
 import Pressable from './Pressable';
 
@@ -30,6 +31,8 @@ const MotionButton = Pressable;
 const PauseMenu: React.FC<PauseMenuProps> = ({ onResume, onRestart, onMainMenu }) => {
     const [settings, update] = useSettings();
     const t = useTranslation();
+    // Starting over is a new run, and costs a jelly like any other.
+    const broke = useEnergy().count < 1;
     // Escape resumes, as it closes every other panel.
     useModalKeys(onResume);
 
@@ -102,7 +105,7 @@ const PauseMenu: React.FC<PauseMenuProps> = ({ onResume, onRestart, onMainMenu }
                 </MotionButton>
 
                 <div style={{ ...buttonRow }}>
-                    <MotionButton style={button('quiet')} onClick={onRestart} whileTap={{ y: 1 }}>
+                    <MotionButton style={button('quiet', broke)} onClick={onRestart} whileTap={{ y: 1 }}>
                         <RotateCcw size={13} />
                         {t('pause.restart')}
                     </MotionButton>
