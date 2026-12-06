@@ -28,7 +28,7 @@ import { placeFigure } from './TokenVolume';
  * and leans with the city at its middle height. Figures stand on their feet,
  * unleaned, so they stay on their shadows.
  *
- * `?stack=flat` drops the lean, to compare.
+ * On by default; `?stack=0` shows the flat city, `?stack=flat` drops the lean.
  */
 
 /** Screen pixels a slice rises per pixel of height. */
@@ -70,7 +70,7 @@ const DUST: TokenStyle = { layers: 6, step: 4, taper: 0.7 };
 export const isStackEnabled = (): boolean => {
     try {
         const value = new URLSearchParams(window.location.search).get('stack');
-        return value !== null && value !== '0' && value !== 'false';
+        return value !== '0' && value !== 'false';
     } catch {
         return false;
     }
