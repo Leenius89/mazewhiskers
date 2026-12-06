@@ -204,6 +204,32 @@ const pick = (
 };
 
 /** The drawing's opaque box shrunk to `w` x `h` texels, row 0 at the top. Across first, then down. */
+const cornices = new WeakMap<Art, Art>();
+
+/**
+ * The drawing from its cornice down: the first row nearly as wide as the
+ * drawing. Home's chimney and roof railing stand above that, narrower than the
+ * house; stacked, they made a small tower on top and squeezed the roof into
+ * it. Its roof (homeRoof) draws them instead, over the whole house.
+ */
+export const fromCornice = (art: Art): Art => {
+    const known = cornices.get(art);
+    if (known) return known;
+    const span = art.right - art.left + 1;
+    let top = art.top;
+    for (let y = art.top; y <= art.bottom; y++) {
+        let opaque = 0;
+        for (let x = art.left; x <= art.right; x++) if (art.pixels[(y * art.width + x) * 4 + 3] > OPAQUE) opaque++;
+        if (opaque >= span * 0.92) {
+            top = y;
+            break;
+        }
+    }
+    const cut: Art = { ...art, top, heightShare: (art.bottom - top + 1) / art.height, strips: new Map() };
+    cornices.set(art, cut);
+    return cut;
+};
+
 export const shrink = (art: Art, w: number, h: number): Uint8ClampedArray => {
     const boxWidth = art.right - art.left + 1;
     const boxHeight = art.bottom - art.top + 1;
@@ -440,24 +466,92 @@ const towerRoof = (palette: Palette, px: number, room: Square, rand: () => numbe
 };
 
 /** Home is the one roof in the city with a garden on it. */
-const gardenRoof = (palette: Palette, px: number, room: Square, rand: () => number): Plate => {
+/**
+ * Home's roof, after its drawing: a green standing-seam deck behind a white
+ * railing, the brick chimney in the back corner, two planters of flowers along
+ * the front, and a cream paw print in the middle — the one roof in the city a
+ * cat would call its own, and what marks home from above.
+ */
+const homeRoof = (palette: Palette, px: number, room: Square, rand: () => number): Plate => {
     const accent = palette.accent;
-    const green = accent[1] > accent[0] && accent[1] > accent[2] ? mix(accent, GRASS, 0.4) : GRASS;
-    const path = mix(palette.light, [196, 160, 112], 0.5);
-    const middle = room.at + Math.floor(room.side / 2);
-    const plate = new Plate(px, (x, y) => {
-        if (x === middle || y === middle) return (x + y) % 2 ? path : tone(path, 0.9);
-        const r = rand();
-        return r < 0.12 ? tone(green, 1.18) : r < 0.22 ? tone(green, 0.8) : green;
-    });
-    const flowers: RGB[] = [palette.main, palette.light, [236, 190, 72]];
-    for (let i = 0; i < 14; i++) {
-        const x = room.at + 2 + Math.floor(rand() * (room.side - 4));
-        const y = room.at + 2 + Math.floor(rand() * (room.side - 4));
-        if (x === middle || y === middle) continue;
-        plate.rect(x, y, 1, 1, flowers[i % flowers.length]);
-        plate.rect(x, y + 1, 1, 1, tone(green, 0.7));
+    const deck: RGB = accent[1] > accent[0] && accent[1] > accent[2] ? mix(accent, [72, 150, 96], 0.5) : [72, 150, 96];
+    const lo = room.at;
+    const hi = room.at + room.side - 1;
+    const plate = new Plate(px, (x) => ((x - lo) % 3 === 0 ? tone(deck, 0.86) : x % 3 === 1 ? tone(deck, 1.06) : deck));
+
+    // Trim, then the railing just inside it, a post every third texel.
+    const trim = tone(deck, 1.22);
+    plate.rect(lo, lo, room.side, 1, trim);
+    plate.rect(lo, hi, room.side, 1, tone(deck, 0.62));
+    plate.rect(lo, lo, 1, room.side, trim);
+    plate.rect(hi, lo, 1, room.side, tone(deck, 0.8));
+    const rail: RGB = [238, 236, 226];
+    const post: RGB = [168, 170, 166];
+    const r0 = lo + 1;
+    const r1 = hi - 1;
+    plate.rect(r0, r0, r1 - r0 + 1, 1, rail);
+    plate.rect(r0, r1, r1 - r0 + 1, 1, rail);
+    plate.rect(r0, r0, 1, r1 - r0 + 1, rail);
+    plate.rect(r1, r0, 1, r1 - r0 + 1, rail);
+    for (let i = r0; i <= r1; i += 3) {
+        plate.rect(i, r0, 1, 1, post);
+        plate.rect(i, r1, 1, 1, post);
+        plate.rect(r0, i, 1, 1, post);
+        plate.rect(r1, i, 1, 1, post);
     }
+    // Railing's shadow on the deck.
+    plate.rect(r0 + 1, r0 + 1, r1 - r0 - 1, 1, (c) => tone(c, 0.8));
+
+    // The chimney, back left: brick, a lit top edge, its flue, its shadow.
+    const side = Math.max(4, Math.round(room.side * 0.16));
+    const cx = r0 + 2;
+    const cy = r0 + 2;
+    const brick = mix(palette.main, [176, 72, 56], 0.5);
+    plate.rect(cx + 1, cy + 1, side, side + 2, (c) => tone(c, 0.68));
+    plate.rect(cx, cy, side, side, brick);
+    plate.rect(cx, cy, side, 1, tone(brick, 1.2));
+    plate.rect(cx, cy + side, side, 2, tone(brick, 0.7));
+    plate.rect(cx + 1, cy + 1, side - 2, side - 2, [44, 36, 34]);
+    for (let j = cy + 2; j < cy + side; j += 2) plate.rect(cx, j, side, 1, (c) => (c === brick ? tone(brick, 0.85) : c));
+
+    // Two planters along the front, flowers in them.
+    const soil: RGB = [92, 64, 44];
+    const wood: RGB = [150, 104, 64];
+    const width = Math.max(4, Math.floor((r1 - r0 - 7) / 2));
+    const py = r1 - 4;
+    const flowers: RGB[] = [[236, 190, 72], [232, 96, 112], [246, 240, 228], palette.light];
+    [r0 + 2, r1 - 1 - width].forEach((x0) => {
+        plate.rect(x0 + 1, py + 1, width, 3, (c) => tone(c, 0.7));
+        plate.rect(x0, py, width, 2, soil);
+        plate.rect(x0, py + 2, width, 1, wood);
+        for (let x = x0; x < x0 + width; x++) {
+            const leaf = rand() < 0.5 ? GRASS : tone(GRASS, 1.2);
+            plate.rect(x, py, 1, 1, rand() < 0.45 ? flowers[Math.floor(rand() * flowers.length)] : leaf);
+            plate.rect(x, py + 1, 1, 1, rand() < 0.6 ? tone(GRASS, 0.8) : soil);
+        }
+    });
+
+    // The paw print: one pad and four toes, with a soft shadow.
+    const cream: RGB = [250, 236, 206];
+    const mid = room.at + room.side / 2;
+    const unit = room.side / 14;
+    const dot = (x: number, y: number, r: number, paint: RGB | ((c: RGB) => RGB)) => {
+        for (let j = Math.floor(y - r); j <= Math.ceil(y + r); j++) {
+            for (let i = Math.floor(x - r); i <= Math.ceil(x + r); i++) {
+                if ((i + 0.5 - x) ** 2 + (j + 0.5 - y) ** 2 <= r * r) plate.rect(i, j, 1, 1, paint);
+            }
+        }
+    };
+    const pads: [number, number, number][] = [
+        [mid, mid + unit * 1.2, unit * 2.1],
+        [mid - unit * 2.4, mid - unit * 1.1, unit * 0.95],
+        [mid - unit * 0.85, mid - unit * 2.4, unit * 0.95],
+        [mid + unit * 0.85, mid - unit * 2.4, unit * 0.95],
+        [mid + unit * 2.4, mid - unit * 1.1, unit * 0.95]
+    ];
+    pads.forEach(([x, y, r]) => dot(x + 1, y + 1, r, (c) => tone(c, 0.72)));
+    pads.forEach(([x, y, r]) => dot(x, y, r, cream));
+    pads.forEach(([x, y, r]) => dot(x - r * 0.3, y - r * 0.3, r * 0.35, tone(cream, 1.1)));
     return plate;
 };
 
@@ -522,14 +616,19 @@ export const paintSlices = (art: Art, spec: SliceSpec): HTMLCanvasElement => {
     const mini = shrink(art, px, rows);
     const palette = paletteOf(mini, px, rows);
     const squares = Array.from({ length: slices }, (_, i) => squareOf(mini, px, rows - (i + 1) * k, k));
-    const roof = squares.reduce<Square | null>((last, s) => s || last, null) ?? { at: 0, side: px, col: 0 };
+    // Home's top rows are its chimney and railing, much narrower than the
+    // house: its roof is laid over the widest row (the cornice) instead.
+    const roof =
+        (spec.kind === 'goal'
+            ? squares.reduce<Square | null>((wide, s) => (s && (!wide || s.side > wide.side) ? s : wide), null)
+            : squares.reduce<Square | null>((last, s) => s || last, null)) ?? { at: 0, side: px, col: 0 };
 
     const style: HouseRoof = hash(spec.seed) % 2 ? 'flat' : 'tiles';
     const flat = spec.kind !== 'building' || style === 'flat';
     const plates = Array.from({ length: ROOF_VARIANTS }, (_, v) => {
         const rand = random(hash(`${spec.seed}:${v}`));
         if (spec.kind === 'apt') return towerRoof(palette, px, roof, rand);
-        if (spec.kind === 'goal') return gardenRoof(palette, px, roof, rand);
+        if (spec.kind === 'goal') return homeRoof(palette, px, roof, rand);
         return houseRoof(style, palette, px, roof, rand);
     });
     const parapet = mix(palette.light, palette.concrete, 0.4);

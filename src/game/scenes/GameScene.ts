@@ -486,7 +486,11 @@ export class GameScene extends Phaser.Scene {
             // Nightmare's dark, lit by a torch that knows the buildings are tall.
             if (this.worldFog) {
                 const stacks = this.stacks;
-                this.flashlight = new Flashlight(this, (gx, gy) => stacks.riseAt(gx, gy));
+                this.flashlight = new Flashlight(
+                    this,
+                    (gx, gy) => stacks.riseAt(gx, gy),
+                    (source) => stacks.figureOf(source)
+                );
                 this.worldFog.lightWith(this.flashlight.hole);
             }
             // The road and its shade. Under the torch there is no sun: see StackGround.

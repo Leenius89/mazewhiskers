@@ -656,7 +656,8 @@ export const GameConfig = {
     },
 
     GOAL: {
-        SCALE: 0.1,
+        /** Half again the size it was (0.1): home should stand out from the houses round it. */
+        SCALE: 0.15,
         /** Beat of stillness before the tutorial starts talking. */
         INTRO: { START_DELAY: 700 },
         /** Pixelated fade used when the player reaches the goal. */

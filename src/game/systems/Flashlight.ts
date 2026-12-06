@@ -11,6 +11,8 @@ const LEVELS = 6;
 /** Rays cast round the cat each frame. */
 const RAYS = 480;
 const WARM = 0xffc86e;
+/** How strongly the cat's own copy is added over the dark: enough to read its shape, not to glow. */
+const CAT_LIFT = 0.55;
 /** Share of a wall's height still lit at the beam's edge and in the pool. */
 const SPOT_FOOT = 0.3;
 
@@ -39,13 +41,32 @@ export class Flashlight {
     private readonly shape: Phaser.GameObjects.Graphics;
     private readonly dark: Phaser.GameObjects.Image;
     private readonly glow: Phaser.GameObjects.Image;
+    private readonly figureOf: (source: Phaser.GameObjects.Sprite) => Phaser.GameObjects.Image | null;
+    /**
+     * The cat, added once more over the dark. Under the fog, the dark and the
+     * vignette the cat was a few shades off the road it walked on; this keeps
+     * its shape readable without lifting it out of the city (a tower in front
+     * still covers the real cat, and the copy only brightens what is there).
+     */
+    private readonly cat: Phaser.GameObjects.Image;
     /** Cuts the light out of the fog. */
     readonly hole: Phaser.Display.Masks.GeometryMask;
     private readonly reach = (GameConfig.FOG.SIGHT_CELLS + 0.5) * TILE_UNIT;
 
-    constructor(scene: GameScene, riseAt: (gx: number, gy: number) => number) {
+    constructor(
+        scene: GameScene,
+        riseAt: (gx: number, gy: number) => number,
+        figureOf: (source: Phaser.GameObjects.Sprite) => Phaser.GameObjects.Image | null
+    ) {
         this.scene = scene;
         this.riseAt = riseAt;
+        this.figureOf = figureOf;
+        this.cat = scene.add
+            .image(0, 0, '__WHITE')
+            .setDepth(DEPTH.OVERLAY - 17)
+            .setBlendMode(Phaser.BlendModes.ADD)
+            .setAlpha(CAT_LIFT)
+            .setVisible(false);
         this.shape = scene.make.graphics({}, false);
         this.hole = this.shape.createGeometryMask().setInvertAlpha(true);
         const inside = this.shape.createGeometryMask();
@@ -66,6 +87,7 @@ export class Flashlight {
         const shown = !!player && !this.scene.narrativeActive;
         this.dark.setVisible(shown);
         this.glow.setVisible(shown);
+        this.liftCat(shown && player ? this.figureOf(player) : null);
         if (!player || !shown) return;
 
         const x = player.x;
@@ -111,6 +133,18 @@ export class Flashlight {
                 true
             );
         });
+    }
+
+    private liftCat(figure: Phaser.GameObjects.Image | null): void {
+        this.cat.setVisible(!!figure);
+        if (!figure) return;
+        this.cat
+            .setTexture(figure.texture.key, figure.frame.name)
+            .setOrigin(figure.originX, figure.originY)
+            .setPosition(figure.x, figure.y)
+            .setScale(figure.scaleX, figure.scaleY)
+            .setFlip(figure.flipX, figure.flipY)
+            .setAngle(figure.angle);
     }
 
     /**
@@ -174,7 +208,9 @@ export class Flashlight {
             const cone = smooth(half + soft, half - soft, off) * (1 - smooth(0.5, 1, d));
             const hot = smooth(Phaser.Math.DegToRad(28), 0, off) * (1 - smooth(0.2, 0.85, d));
             const around = (1 - smooth(pool * 0.5, pool, d)) * 0.7;
-            const level = Math.min(1, Math.max(cone * 0.75 + hot * 0.25, around));
+            // Where the cat stands: no dark at all, so the torch-bearer is the one thing always seen.
+            const self = 1 - smooth(pool * 0.2, pool * 0.45, d);
+            const level = Math.min(1, Math.max(cone * 0.75 + hot * 0.25, around, self));
             return Math.round(level * LEVELS) / LEVELS;
         };
 
@@ -207,12 +243,14 @@ export class Flashlight {
     out(): void {
         this.dark.setVisible(false);
         this.glow.setVisible(false);
+        this.cat.setVisible(false);
         this.shape.clear();
     }
 
     destroy(): void {
         this.dark.destroy();
         this.glow.destroy();
+        this.cat.destroy();
         this.shape.destroy();
     }
 }
