@@ -111,7 +111,7 @@ export const playNightmareEntry = (onPeak: () => void): void => {
         const t = (performance.now() - start) / 1000;
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         // Winding up: slow at first, then dragging everything in.
-        const turn = -(1.6 * t + 1.4 * t * t);
+        const turn = -(4 * t + 3.5 * t * t);
         const alpha = Math.min(1, Math.max(0, (t - 0.3) / 0.5));
         drawSpiral(ctx, w, h, turn, alpha);
         requestAnimationFrame(frame);
