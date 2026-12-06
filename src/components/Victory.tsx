@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Film, Home, Moon, RotateCcw, Trophy } from 'lucide-react';
+import { Film, Home, RotateCcw, Trophy } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 import { getSettings, setSettings } from '../settings';
-import { DIFFICULTIES } from '../game/core/difficulty';
 import { isStackEnabled } from '../game/systems/SpriteStack';
 import { useTranslation } from '../i18n';
 import Pressable from './Pressable';
+import DareCat from './DareCat';
+import { playNightmareEntry } from './nightmareEntry';
 import {
     button,
     buttonRow,
@@ -132,9 +133,14 @@ const Victory: React.FC<VictoryProps> = ({
     // dared into nightmare by the voice from the dark. Settings is the other way in.
     const played = getSettings().difficulty;
     const [dared, setDared] = useState((played === 'normal' || played === 'hard') && timeMs <= DARE_MS);
+    const [entering, setEntering] = useState(false);
     const acceptDare = () => {
-        setSettings({ difficulty: 'nightmare' });
-        onRetry();
+        if (entering) return;
+        setEntering(true);
+        playNightmareEntry(() => {
+            setSettings({ difficulty: 'nightmare' });
+            onRetry();
+        });
     };
 
     // With `?stack` the results are staged in the city behind this (see
@@ -184,44 +190,7 @@ const Victory: React.FC<VictoryProps> = ({
                     </div>
                 </div>
 
-                {dared && (
-                    <div
-                        style={{
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: '8px',
-                            padding: '10px 12px',
-                            border: `2px solid ${DIFFICULTIES.nightmare.color}`,
-                            background: 'rgba(160, 108, 213, 0.12)'
-                        }}
-                    >
-                        <p style={{ margin: 0, fontSize: '0.9rem', lineHeight: 1.5, color: theme.ink }}>
-                            {t('dare.line')}
-                            <span style={{ display: 'block', fontSize: '0.72rem', color: DIFFICULTIES.nightmare.color }}>
-                                {t('dare.speaker')}
-                            </span>
-                        </p>
-                        <div style={buttonRow}>
-                            <MotionButton
-                                style={{ ...button('primary'), background: DIFFICULTIES.nightmare.color }}
-                                onClick={acceptDare}
-                                whileHover={{ y: -1 }}
-                                whileTap={{ y: 0 }}
-                            >
-                                <Moon size={13} />
-                                {t('dare.yes')}
-                            </MotionButton>
-                            <MotionButton
-                                style={button('quiet')}
-                                onClick={() => setDared(false)}
-                                whileHover={{ y: -1 }}
-                                whileTap={{ y: 0 }}
-                            >
-                                {t('dare.no')}
-                            </MotionButton>
-                        </div>
-                    </div>
-                )}
+                {dared && <DareCat onAccept={acceptDare} onDecline={() => setDared(false)} />}
 
                 {submitted ? (
                     <p style={{ ...hint, color: theme.good }}>기록 등록 완료 / SUBMITTED</p>
