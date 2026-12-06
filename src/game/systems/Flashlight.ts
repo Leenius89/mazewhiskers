@@ -11,6 +11,16 @@ const LEVELS = 6;
 /** Rays cast round the cat each frame. */
 const RAYS = 480;
 const WARM = 0xffc86e;
+/** Share of a wall's height still lit at the beam's edge and in the pool. */
+const SPOT_FOOT = 0.3;
+
+/** Where a ray stopped; `row` names the wall line a lit face belongs to. */
+interface Hit {
+    x: number;
+    y: number;
+    face: number;
+    row: number;
+}
 
 /**
  * Nightmare's light, for the stacked city (`?stack`): a torch held at the cat.
@@ -19,7 +29,7 @@ const WARM = 0xffc86e;
  * every frame: rays cast from the cat stop at the first building, so the light
  * is the shape of the streets it can reach and every building throws a hard
  * shadow away from the cat. The faces of buildings turned towards the cat are
- * lit up their height; roofs stay dark, since a torch at a cat's height cannot
+ * lit in an oval spot, full height where the beam points; roofs stay dark, since a torch at a cat's height cannot
  * reach them. Inside the lit shape a stepped cone sets how bright: hot ahead,
  * fading with distance and off to the sides, with a dim pool around the cat.
  */
@@ -67,11 +77,17 @@ export class Flashlight {
         // Rays only need to run as far as the light carries that way.
         const wide = Phaser.Math.DegToRad(GameConfig.FOG.CONE_HALF_ANGLE_DEG + 20);
         const pool = GameConfig.FOG.NEAR_CELLS * TILE_UNIT * 1.2;
-        const hits: { x: number; y: number; face: number }[] = [];
+        const half = Phaser.Math.DegToRad(GameConfig.FOG.CONE_HALF_ANGLE_DEG);
+        const hits: Hit[] = [];
         for (let i = 0; i < RAYS; i++) {
             const angle = facing + (i / RAYS) * Math.PI * 2;
-            const ahead = Math.abs(Phaser.Math.Angle.Wrap(angle - facing)) <= wide;
-            hits.push(this.cast(x, y, angle, ahead ? this.reach : pool));
+            const off = Math.abs(Phaser.Math.Angle.Wrap(angle - facing));
+            const hit = this.cast(x, y, angle, off <= wide ? this.reach : pool);
+            // On a wall the beam is an oval: tallest where it points, lower
+            // towards the edge, and only the foot of a wall the pool reaches.
+            const across = Math.min(1, off / (half * 1.25));
+            hit.face *= Math.max(SPOT_FOOT, Math.sqrt(1 - across * across));
+            hits.push(hit);
         }
 
         const g = this.shape.clear().fillStyle(0xffffff);
@@ -82,7 +98,9 @@ export class Flashlight {
         // Faces turned to the cat, lit up their height between neighbouring rays.
         hits.forEach((a, i) => {
             const b = hits[(i + 1) % RAYS];
-            if (!a.face || !b.face || a.y !== b.y) return;
+            // Same wall line, not the same float: exact equality dropped most
+            // neighbouring pairs and left the face lit in thin vertical strips.
+            if (!a.face || !b.face || a.row !== b.row) return;
             g.fillPoints(
                 [
                     { x: a.x, y: a.y },
@@ -99,7 +117,7 @@ export class Flashlight {
      * Walks a ray cell by cell to the first building, or to `length`. `face` is
      * the drawn height of the wall it struck when that wall faces the camera.
      */
-    private cast(x: number, y: number, angle: number, length: number): { x: number; y: number; face: number } {
+    private cast(x: number, y: number, angle: number, length: number): Hit {
         const maze = this.scene.maze;
         const dx = Math.cos(angle);
         const dy = Math.sin(angle);
@@ -130,9 +148,9 @@ export class Flashlight {
             }
             if (isOpen(maze, gx, gy)) continue;
             const face = alongY && stepY < 0 ? this.riseAt(gx, gy) : 0;
-            return { x: x + dx * t * TILE_UNIT, y: y + dy * t * TILE_UNIT, face };
+            return { x: x + dx * t * TILE_UNIT, y: y + dy * t * TILE_UNIT, face, row: face ? gy : NaN };
         }
-        return { x: x + dx * length, y: y + dy * length, face: 0 };
+        return { x: x + dx * length, y: y + dy * length, face: 0, row: NaN };
     }
 
     /**

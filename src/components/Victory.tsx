@@ -48,6 +48,9 @@ const formatTime = (ms: number) => {
 
 const MotionButton = Pressable;
 
+/** Under this, home on normal or hard earns the nightmare dare. Clears so far: normal 45-52s, hard 31-56s. */
+const DARE_MS = 45_000;
+
 const Victory: React.FC<VictoryProps> = ({
     onRetry,
     onMainMenu,
@@ -125,10 +128,10 @@ const Victory: React.FC<VictoryProps> = ({
 
     const canSubmit = !isSubmitting && username.trim().length > 0;
 
-    // A good run on normal or hard (home with half the health or more) gets
+    // A fast run on normal or hard (home inside DARE_MS) gets
     // dared into nightmare by the voice from the dark. Settings is the other way in.
     const played = getSettings().difficulty;
-    const [dared, setDared] = useState((played === 'normal' || played === 'hard') && healthLeft >= 50);
+    const [dared, setDared] = useState((played === 'normal' || played === 'hard') && timeMs <= DARE_MS);
     const acceptDare = () => {
         setSettings({ difficulty: 'nightmare' });
         onRetry();
