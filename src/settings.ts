@@ -28,9 +28,12 @@ const STORAGE_KEY = 'mazewhiskers.settings';
 /** Exported so the boot sequence can ask Toss for the same key. */
 export const SETTINGS_KEY = STORAGE_KEY;
 
+/** The itch.io build speaks English until the player says otherwise; the Korean site, Korean. */
+const DEFAULT_LANGUAGE: Language = process.env.REACT_APP_DEFAULT_LANG === 'en' ? 'en' : 'ko';
+
 const DEFAULTS: Settings = {
     muted: false,
-    language: 'ko',
+    language: DEFAULT_LANGUAGE,
     // Every visit starts here; nightmare is something you choose (or are
     // dared into) this visit, not something the device remembers.
     difficulty: 'normal',
@@ -62,7 +65,7 @@ function load(): Settings {
         const parsed = JSON.parse(raw) as Partial<Settings>;
         return {
             muted: typeof parsed.muted === 'boolean' ? parsed.muted : DEFAULTS.muted,
-            language: parsed.language === 'en' ? 'en' : 'ko',
+            language: parsed.language === 'en' || parsed.language === 'ko' ? parsed.language : DEFAULTS.language,
             difficulty: DEFAULTS.difficulty,
             appearance: parsed.appearance === 'light' ? 'light' : 'dark',
             haptics: typeof parsed.haptics === 'boolean' ? parsed.haptics : DEFAULTS.haptics,

@@ -11,6 +11,7 @@
 # production
 /build
 /build-grac
+/build-itch
 
 # misc
 .DS_Store

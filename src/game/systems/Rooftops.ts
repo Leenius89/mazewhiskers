@@ -670,7 +670,9 @@ export const paintSlices = (art: Art, spec: SliceSpec): HTMLCanvasElement => {
                 const at = (top + (depth < k ? k - 1 - depth : 0)) * px + s.col + along;
                 if (mini[at * 4 + 3]) {
                     const c: RGB = [mini[at * 4], mini[at * 4 + 1], mini[at * 4 + 2]];
-                    const outline = du === 0 || du === s.side - 1;
+                    // The front corners only: the whole side's outer column, bared
+                    // slice by slice where the city leans, drew a dark line per slice.
+                    const outline = (du === 0 || du === s.side - 1) && dv >= s.side - rim;
                     put(i, x, y, outline ? edge(c) : lit && lit[at] ? WINDOW_GLOW : tone(c, LIGHT[face]));
                     return;
                 }

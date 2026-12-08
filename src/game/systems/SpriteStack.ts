@@ -53,10 +53,10 @@ const COMPLEX_FOOTPRINT = 2 * TILE_UNIT * COMPLEX.footprint;
 const TEXEL = TILE_UNIT / 32;
 /**
  * Texel rows of facade per slice. A block's height is rounded so each slice
- * rises exactly this many texels, and its pixels stay square. Two keeps the
- * piles short; home has a chimney and a railing to step in, so it gets one.
+ * rises exactly this many texels, and its pixels stay square. One: at two, a
+ * leaning wall's slices stepped out in stairs and its window rows in stripes.
  */
-const ROWS_PER_SLICE = { building: 2, apt: 2, goal: 1 };
+const ROWS_PER_SLICE = { building: 1, apt: 1, goal: 1 };
 type Family = keyof typeof ROWS_PER_SLICE;
 
 interface TokenStyle {
