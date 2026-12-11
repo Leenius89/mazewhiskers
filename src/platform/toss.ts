@@ -1,5 +1,8 @@
 import {
+    Notification,
+    Review,
     SafeArea,
+    Share,
     Storage,
     closeView,
     generateHapticFeedback,
@@ -431,3 +434,74 @@ export const showAd = (adGroupId: string): Promise<AdResult> =>
         }, AD_REQUESTED_TIMEOUT_MS);
         window.setTimeout(finish, AD_MAX_MS);
     });
+
+// --------------------------------------------------------- sharing, alerts
+
+/** Opens the share sheet with a line and a link that opens the game. */
+export const shareGame = (message: string): Promise<boolean> =>
+    attempt(
+        'share',
+        async () => {
+            const link = await Share.createLink({ path: 'intoss://mazewhiskers' });
+            await Share.sendMessage({ message: `${message}
+${link}` });
+            return true;
+        },
+        false
+    );
+
+/** Asks for a review, where this Toss can. Toss decides whether to show it. */
+export const askForReview = (): Promise<void> =>
+    attempt(
+        'review',
+        async () => {
+            if (Review.request.isSupported()) await Review.request();
+        },
+        undefined
+    );
+
+const REVIEW_KEY = 'mazewhiskers.reviewAsked';
+
+/** The review prompt, once per player: after their first clear. */
+export const askForReviewOnce = (): void => {
+    if (!inToss()) return;
+    try {
+        if (window.localStorage.getItem(REVIEW_KEY)) return;
+        window.localStorage.setItem(REVIEW_KEY, '1');
+    } catch {
+        return;
+    }
+    void askForReview();
+};
+
+export type Agreement = 'agreed' | 'rejected' | 'unavailable';
+
+/** Shows Toss's own consent sheet for one alert template. */
+export const askToNotify = (templateCode: string): Promise<Agreement> =>
+    attempt<Agreement>(
+        'notify',
+        () => {
+            if (!Notification.requestAgreement.isSupported()) return 'unavailable';
+            return new Promise<Agreement>((resolve) => {
+                let settled = false;
+                let cleanup: (() => void) | undefined;
+                const settle = (result: Agreement) => {
+                    if (settled) return;
+                    settled = true;
+                    cleanup?.();
+                    resolve(result);
+                };
+                cleanup = Notification.requestAgreement({
+                    options: { templateCode },
+                    onEvent: ({ type }) => settle(type === 'agreementRejected' ? 'rejected' : 'agreed'),
+                    onError: (error) => {
+                        warn('notify', error);
+                        settle('unavailable');
+                    }
+                });
+                // An answer that came before cleanup existed still releases it.
+                if (settled) cleanup();
+            });
+        },
+        'unavailable'
+    );

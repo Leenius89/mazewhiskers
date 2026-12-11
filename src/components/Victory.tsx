@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Film, Home, RotateCcw, Trophy } from 'lucide-react';
 import { getSettings, setSettings } from '../settings';
@@ -6,10 +6,12 @@ import { isStackEnabled } from '../game/systems/SpriteStack';
 import { useTranslation } from '../i18n';
 import ScoreSlip from './ScoreSlip';
 import EnergyBar from './EnergyBar';
+import ShareRow from './ShareRow';
 import { useEnergy } from '../platform/energy';
 import type { RunOutcome } from '../platform/score';
 import { formatClock } from '../platform/format';
 import Pressable from './Pressable';
+import { askForReviewOnce } from '../platform/toss';
 import DareCat from './DareCat';
 import { playNightmareEntry } from './nightmareEntry';
 import {
@@ -63,6 +65,12 @@ const Victory: React.FC<VictoryProps> = ({
     const t = useTranslation();
     // No jelly, no run: Retry waits for one to grow back or an ad.
     const broke = useEnergy().count < 1;
+
+    // A clear is the good moment to ask; once per player, after the panel lands.
+    useEffect(() => {
+        const timer = window.setTimeout(askForReviewOnce, 1500);
+        return () => window.clearTimeout(timer);
+    }, []);
 
     const played = getSettings().difficulty;
     const [dared, setDared] = useState((played === 'normal' || played === 'hard') && timeMs <= DARE_MS);
@@ -128,6 +136,8 @@ const Victory: React.FC<VictoryProps> = ({
                 {dared && <DareCat onAccept={acceptDare} onDecline={() => setDared(false)} locked={broke} />}
 
                 <EnergyBar onWatch={onWatchAd} />
+
+                <ShareRow outcome={outcome} />
 
                 <div style={buttonRow}>
                     <MotionButton style={button('primary', broke)} onClick={onRetry} whileHover={{ y: -1 }} whileTap={{ y: 0 }}>

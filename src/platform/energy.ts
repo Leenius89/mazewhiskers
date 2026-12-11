@@ -87,6 +87,16 @@ export const grantEnergy = (amount: number): void => {
     write({ count, since: count >= ENERGY.MAX ? now : stored.since });
 };
 
+/** Milliseconds until every jelly is back, or null when already full. */
+export const msUntilFull = ({ count, nextInMs }: EnergyState): number | null =>
+    nextInMs === null ? null : nextInMs + (ENERGY.MAX - count - 1) * ENERGY.REFILL_MS;
+
+/** Calls back whenever jellies are spent or granted. Returns the unsubscribe. */
+export const watchEnergy = (listener: () => void): (() => void) => {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+};
+
 /** Whether watching the ad would pay out in full: offered only then. */
 export const roomForReward = (count: number): boolean => count <= ENERGY.MAX - ENERGY.AD_REWARD;
 

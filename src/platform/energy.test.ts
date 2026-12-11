@@ -2,7 +2,7 @@ jest.mock('./toss', () => ({
     remember: (key: string, value: string) => globalThis.localStorage.setItem(key, value)
 }));
 
-import { ENERGY, energyNow, grantEnergy, spendEnergy } from './energy';
+import { ENERGY, energyNow, grantEnergy, msUntilFull, spendEnergy } from './energy';
 
 const MIN = 60 * 1000;
 let now = 1_000_000_000;
@@ -34,4 +34,13 @@ test('the ad tops up, capped', () => {
     expect(energyNow().count).toBe(ENERGY.AD_REWARD);
     grantEnergy(ENERGY.AD_REWARD);
     expect(energyNow().count).toBe(ENERGY.MAX);
+});
+
+test('time until full counts every jelly still to grow', () => {
+    expect(msUntilFull(energyNow())).toBeNull();
+    spendEnergy();
+    spendEnergy();
+    expect(msUntilFull(energyNow())).toBe(2 * ENERGY.REFILL_MS);
+    now += 5 * MIN;
+    expect(msUntilFull(energyNow())).toBe(2 * ENERGY.REFILL_MS - 5 * MIN);
 });

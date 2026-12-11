@@ -1,3 +1,4 @@
+import { startAlerts } from './alerts';
 import { startChrome } from './chrome';
 import { startLifecycle } from './lifecycle';
 import { openRecords } from './records';
@@ -49,6 +50,7 @@ export const bootPlatform = async (): Promise<void> => {
 
     void settleScreen();
     void openRecords();
+    startAlerts();
     warmFonts();
 
     // The vibration switch lives in the settings; the thing it switches lives

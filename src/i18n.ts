@@ -36,6 +36,11 @@ const ko: Dict = {
     'energy.next': '다음 젤리 {t}',
     'energy.full': '젤리 가득',
     'energy.offer': '광고 보고 발바닥 젤리 {n}개 받기',
+    'alert.jelly': '젤리가 다 차면 알림 받기',
+    'alert.daily': '오늘의 도시 열리면 알림 받기',
+    'share.button': '친구에게 공유하기',
+    'share.score': '메이즈 위스커스에서 {n}점 냈어요. 길고양이를 도시 밖으로 데려가 보세요!',
+    'share.plain': '길고양이를 도시 밖으로 데려가 보세요! 메이즈 위스커스',
     'hud.alleys': '남은 골목 {n}%',
     'hud.district': '구역 {d}/{of}',
 
@@ -234,6 +239,11 @@ const en: Dict = {
     'energy.next': 'Next paw {t}',
     'energy.full': 'Paws full',
     'energy.offer': 'Watch an ad for {n} paw jellies',
+    'alert.jelly': 'Notify me when paws are full',
+    'alert.daily': "Notify me when today's city opens",
+    'share.button': 'Share with a friend',
+    'share.score': 'I scored {n} in Maze Whiskers. Can you get the cat out of the city?',
+    'share.plain': 'Can you get the cat out of the city? Maze Whiskers',
     'hud.alleys': 'ALLEYS LEFT {n}%',
     'hud.district': 'DISTRICT {d}/{of}',
 

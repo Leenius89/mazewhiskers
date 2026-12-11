@@ -5,6 +5,7 @@ import { useAds } from '../platform/ads';
 import { ENERGY, roomForReward, useEnergy } from '../platform/energy';
 import { button, theme } from './theme';
 import Pressable from './Pressable';
+import NotifyButton from './NotifyButton';
 
 interface EnergyBarProps {
     /** Shows the rewarded ad. Resolves true when it was watched through. */
@@ -83,6 +84,9 @@ const EnergyBar: React.FC<EnergyBarProps> = ({ onWatch, floating = false }) => {
                     {nextInMs === null ? t('energy.full') : t('energy.next').replace('{t}', clock(nextInMs))}
                 </span>
             </div>
+
+            {/* Worth asking only while there is something to wait for. */}
+            {nextInMs !== null && <NotifyButton kind="jelly" floating={floating} />}
 
             {offer && (
                 <MotionButton

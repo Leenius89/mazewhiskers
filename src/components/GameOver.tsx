@@ -6,6 +6,7 @@ import { isMobileDevice } from '../game/systems/InputManager';
 import ProwlingCat from './ProwlingCat';
 import ScoreSlip from './ScoreSlip';
 import EnergyBar from './EnergyBar';
+import ShareRow from './ShareRow';
 import { useEnergy } from '../platform/energy';
 import type { RunOutcome } from '../platform/score';
 import { formatClockShort } from '../platform/format';
@@ -143,6 +144,8 @@ const GameOver: React.FC<GameOverProps> = ({
                 </div>
 
                 <EnergyBar onWatch={onWatchAd} />
+
+                <ShareRow outcome={outcome} />
 
                 <div style={buttonRow}>
                     <MotionButton
