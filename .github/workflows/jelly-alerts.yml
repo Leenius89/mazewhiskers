@@ -1,0 +1,62 @@
+# Sends the Toss "paws full" push to players who asked for it.
+#
+# The Toss build (toss branch) tells Supabase when a player's jellies will be
+# full (schedule_jelly_alert). Every few minutes this takes the rows that are
+# due (take_due_jelly_alerts, service role only) and sends one push each
+# through the Apps in Toss messenger API, which needs the console's mTLS
+# client certificate. Scheduled workflows only run from the default branch,
+# which is why this lives on main.
+#
+# Secrets: TOSS_MTLS_CERT, TOSS_MTLS_KEY (PEM text), SUPABASE_SERVICE_ROLE_KEY.
+# Until they are set every run skips.
+name: Jelly alerts
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: jelly-alerts
+  cancel-in-progress: false
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SUPABASE_URL: https://ibkskmriavpvyueudjhx.supabase.co
+      SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      CERT: ${{ secrets.TOSS_MTLS_CERT }}
+      KEY: ${{ secrets.TOSS_MTLS_KEY }}
+    steps:
+      - name: Send due alerts
+        run: |
+          if [ -z "$SERVICE_KEY" ] || [ -z "$CERT" ] || [ -z "$KEY" ]; then
+            echo "Secrets not set; skipping."
+            exit 0
+          fi
+          umask 077
+          printf '%s\n' "$CERT" > cert.pem
+          printf '%s\n' "$KEY" > key.pem
+
+          keys=$(curl -sf -X POST "$SUPABASE_URL/rest/v1/rpc/take_due_jelly_alerts" \
+            -H "apikey: $SERVICE_KEY" -H "Authorization: Bearer $SERVICE_KEY" \
+            -H "Content-Type: application/json" -d '{}' | jq -r '.[]')
+
+          sent=0; failed=0
+          for k in $keys; do
+            out=$(curl -s --cert cert.pem --key key.pem -X POST \
+              https://apps-in-toss-api.toss.im/api-partner/v1/apps-in-toss/messenger/send-message \
+              -H "Content-Type: application/json" -H "x-anon-key: $k" \
+              -d '{"templateSetCode":"mazewhiskers-jelly-full","context":{}}')
+            if echo "$out" | jq -e '.resultType == "SUCCESS"' > /dev/null 2>&1; then
+              sent=$((sent+1))
+            else
+              failed=$((failed+1))
+              # The response, never the key: the key names a player.
+              echo "send failed: $out"
+            fi
+          done
+          echo "sent=$sent failed=$failed"
+          rm -f cert.pem key.pem
