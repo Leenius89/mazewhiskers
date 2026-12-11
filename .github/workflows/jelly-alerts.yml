@@ -37,6 +37,7 @@ jobs:
             echo "Secrets not set; skipping."
             exit 0
           fi
+          set -o pipefail
           umask 077
           printf '%s\n' "$CERT" > cert.pem
           printf '%s\n' "$KEY" > key.pem
