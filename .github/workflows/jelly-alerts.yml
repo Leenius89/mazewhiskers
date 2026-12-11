@@ -7,7 +7,8 @@
 # client certificate. Scheduled workflows only run from the default branch,
 # which is why this lives on main.
 #
-# Secrets: TOSS_MTLS_CERT, TOSS_MTLS_KEY (PEM text), SUPABASE_SERVICE_ROLE_KEY.
+# Secrets: TOSS_MTLS_CERT, TOSS_MTLS_KEY (PEM text), SUPABASE_SECRET_KEY
+# (Supabase > Settings > API Keys > Secret keys, sb_secret_...).
 # Until they are set every run skips.
 name: Jelly alerts
 
@@ -26,7 +27,7 @@ jobs:
     timeout-minutes: 5
     env:
       SUPABASE_URL: https://ibkskmriavpvyueudjhx.supabase.co
-      SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      SERVICE_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
       CERT: ${{ secrets.TOSS_MTLS_CERT }}
       KEY: ${{ secrets.TOSS_MTLS_KEY }}
     steps:
@@ -41,7 +42,7 @@ jobs:
           printf '%s\n' "$KEY" > key.pem
 
           keys=$(curl -sf -X POST "$SUPABASE_URL/rest/v1/rpc/take_due_jelly_alerts" \
-            -H "apikey: $SERVICE_KEY" -H "Authorization: Bearer $SERVICE_KEY" \
+            -H "apikey: $SERVICE_KEY" \
             -H "Content-Type: application/json" -d '{}' | jq -r '.[]')
 
           sent=0; failed=0
